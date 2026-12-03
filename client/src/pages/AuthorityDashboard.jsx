@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
+import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapView from '../components/MapView';
 import {
@@ -32,6 +33,7 @@ import {
 } from 'lucide-react';
 
 export default function AuthorityDashboard() {
+  const { lastEventAt } = useSocket();
   const [analytics, setAnalytics] = useState(null);
   const [complaints, setComplaints] = useState([]);
   const [workers, setWorkers] = useState([]);
@@ -46,8 +48,14 @@ export default function AuthorityDashboard() {
     fetchDashboardData();
   }, []);
 
-  const fetchDashboardData = async () => {
-    setLoading(true);
+  useEffect(() => {
+    if (lastEventAt) {
+      fetchDashboardData(true);
+    }
+  }, [lastEventAt]);
+
+  const fetchDashboardData = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const [analyticsRes, complaintsRes, workersRes] = await Promise.all([
         API.get('/analytics/dashboard'),
@@ -61,7 +69,7 @@ export default function AuthorityDashboard() {
     } catch (err) {
       console.error('Failed to load authority analytics data:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -116,7 +124,7 @@ export default function AuthorityDashboard() {
         </div>
 
         <button
-          onClick={fetchDashboardData}
+          onClick={() => fetchDashboardData()}
           className="px-5 py-3 rounded-2xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-2 transition-all"
         >
           <RefreshCw className={`w-4 h-4 text-purple-400 ${loading ? 'animate-spin' : ''}`} />
@@ -130,7 +138,7 @@ export default function AuthorityDashboard() {
         <div className="glass-card p-5 rounded-2xl border border-slate-800 space-y-2">
           <span className="text-xs text-slate-400 uppercase tracking-wider block">Total Complaints</span>
           <div className="text-2xl sm:text-3xl font-extrabold text-white">
-            {analytics?.kpis?.totalComplaints || complaints.length}
+            {analytics?.kpis?.totalComplaints ?? complaints.length}
           </div>
           <span className="text-[11px] text-eco-400 flex items-center gap-1 font-mono">
             <Sparkles className="w-3 h-3" /> Live MERN Data
@@ -140,7 +148,7 @@ export default function AuthorityDashboard() {
         <div className="glass-card p-5 rounded-2xl border border-slate-800 space-y-2">
           <span className="text-xs text-slate-400 uppercase tracking-wider block">Pending Resolution</span>
           <div className="text-2xl sm:text-3xl font-extrabold text-rose-400">
-            {analytics?.kpis?.pendingCount || complaints.filter(c => c.status === 'Pending').length}
+            {analytics?.kpis?.pendingCount ?? complaints.filter(c => c.status === 'Pending').length}
           </div>
           <span className="text-[11px] text-rose-400 font-mono">Requires Dispatch</span>
         </div>
@@ -297,17 +305,23 @@ export default function AuthorityDashboard() {
             <form onSubmit={handleConfirmAssignment} className="space-y-4">
               <div>
                 <label className="text-xs font-semibold text-slate-300 block mb-1">Select Available Worker</label>
-                <select
-                  value={selectedWorkerId}
-                  onChange={(e) => setSelectedWorkerId(e.target.value)}
-                  className="w-full glass-input text-xs bg-slate-900"
-                >
-                  {workers.map((w) => (
-                    <option key={w._id} value={w._id}>
-                      {w.name} ({w.assignedZone || 'Central Zone'})
-                    </option>
-                  ))}
-                </select>
+                {workers.length === 0 ? (
+                  <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs">
+                    No workers found in database. Register or seed a Worker account first.
+                  </div>
+                ) : (
+                  <select
+                    value={selectedWorkerId}
+                    onChange={(e) => setSelectedWorkerId(e.target.value)}
+                    className="w-full glass-input text-xs bg-slate-900"
+                  >
+                    {workers.map((w) => (
+                      <option key={w._id} value={w._id}>
+                        {w.name} ({w.assignedZone || 'Central Zone'})
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div className="pt-3 border-t border-slate-800 flex justify-end gap-3">
@@ -320,8 +334,8 @@ export default function AuthorityDashboard() {
                 </button>
                 <button
                   type="submit"
-                  disabled={assigning}
-                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-extrabold text-xs shadow-glow-purple"
+                  disabled={assigning || workers.length === 0}
+                  className="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 text-white font-extrabold text-xs shadow-glow-purple disabled:opacity-50"
                 >
                   {assigning ? 'Dispatching...' : 'Dispatch Task & Send Live Alert'}
                 </button>

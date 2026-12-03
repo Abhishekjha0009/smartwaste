@@ -1,26 +1,69 @@
 import axios from 'axios';
 
+const resolveImageInlineData = async (imageBufferOrUrl, fallbackMimeType = 'image/jpeg') => {
+  if (!imageBufferOrUrl) return null;
+
+  if (Buffer.isBuffer(imageBufferOrUrl)) {
+    return {
+      mimeType: fallbackMimeType,
+      data: imageBufferOrUrl.toString('base64')
+    };
+  }
+
+  if (typeof imageBufferOrUrl === 'string') {
+    const dataUriMatch = imageBufferOrUrl.match(/^data:([^;]+);base64,(.+)$/);
+    if (dataUriMatch) {
+      return {
+        mimeType: dataUriMatch[1],
+        data: dataUriMatch[2]
+      };
+    }
+
+    if (imageBufferOrUrl.startsWith('http://') || imageBufferOrUrl.startsWith('https://')) {
+      const imgResponse = await axios.get(imageBufferOrUrl, {
+        responseType: 'arraybuffer',
+        timeout: 8000
+      });
+      const contentType = imgResponse.headers['content-type'] || fallbackMimeType;
+      return {
+        mimeType: contentType.split(';')[0],
+        data: Buffer.from(imgResponse.data).toString('base64')
+      };
+    }
+  }
+
+  return null;
+};
+
 /**
  * AI Vision Analysis Service for Waste Classification
- * Integrates external AI Vision API (e.g. Google Gemini Vision / OpenAI Vision)
+ * Integrates external AI Vision API (Google Gemini Vision)
  * with robust local feature classifier fallback.
  */
 export const analyzeWasteImage = async (imageBufferOrUrl, options = {}) => {
   const geminiApiKey = process.env.GEMINI_API_KEY;
 
   try {
-    // 1. If Gemini API Key is available, make HTTP call to Google Gemini Vision API
+    // 1. If Gemini API Key is available, send image + prompt to Google Gemini Vision API
     if (geminiApiKey && geminiApiKey !== 'your_gemini_api_key_here') {
-      const response = await axios.post(
-        `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`,
+      const inlineData = await resolveImageInlineData(imageBufferOrUrl, options.mimeType);
+      const parts = [
         {
-          contents: [{
-            parts: [
-              { text: "Analyze this image for municipal waste management. Return JSON with: detectedCategory (Plastic, Organic, Hazardous, E-Waste, Bulky, Construction, Mixed), severity (Low, Medium, High, Critical), confidence (0.5 to 1.0), recyclable (boolean), recommendation (string short), tags (array of strings)." }
-            ]
-          }]
+          text: `Analyze this municipal waste image${options.description ? ` (citizen note: "${options.description}")` : ''}. Return JSON with: detectedCategory (one of: Plastic, Organic, Hazardous, E-Waste, Bulky, Construction, Mixed), severity (one of: Low, Medium, High, Critical), confidence (number 0.5 to 1.0), recyclable (boolean), recommendation (short action string), tags (array of 3-5 short kebab-case strings).`
+        }
+      ];
+
+      if (inlineData) {
+        parts.push({ inlineData });
+      }
+
+      const response = await axios.post(
+        `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${geminiApiKey}`,
+        {
+          contents: [{ parts }],
+          generationConfig: { responseMimeType: 'application/json' }
         },
-        { timeout: 10000 }
+        { timeout: 12000 }
       );
 
       const aiText = response.data?.candidates?.[0]?.content?.parts?.[0]?.text;

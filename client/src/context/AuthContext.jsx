@@ -50,6 +50,22 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const refreshUser = async () => {
+    const token = localStorage.getItem('smartwaste_token');
+    if (!token) return null;
+    try {
+      const res = await API.get('/auth/me');
+      if (res.data?.success) {
+        setUser(res.data.user);
+        localStorage.setItem('smartwaste_user', JSON.stringify(res.data.user));
+        return res.data.user;
+      }
+    } catch (err) {
+      console.warn('Failed to refresh user profile');
+    }
+    return null;
+  };
+
   const logout = () => {
     localStorage.removeItem('smartwaste_token');
     localStorage.removeItem('smartwaste_user');
@@ -57,7 +73,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, setUser, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, setUser, loading, login, register, refreshUser, logout }}>
       {children}
     </AuthContext.Provider>
   );

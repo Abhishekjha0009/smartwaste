@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapPicker from '../components/MapPicker';
 import StatusBadge from '../components/StatusBadge';
@@ -21,7 +22,8 @@ import {
 } from 'lucide-react';
 
 export default function CitizenDashboard() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
+  const { lastEventAt } = useSocket();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -48,8 +50,15 @@ export default function CitizenDashboard() {
     fetchComplaints();
   }, []);
 
-  const fetchComplaints = async () => {
-    setLoading(true);
+  useEffect(() => {
+    if (lastEventAt) {
+      fetchComplaints(true);
+      refreshUser();
+    }
+  }, [lastEventAt]);
+
+  const fetchComplaints = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await API.get('/complaints');
       if (res.data?.success) {
@@ -58,7 +67,7 @@ export default function CitizenDashboard() {
     } catch (err) {
       console.error('Failed to load citizen complaints:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -89,9 +98,7 @@ export default function CitizenDashboard() {
       }
       formData.append('description', description);
 
-      const res = await API.post('/ai/classify', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await API.post('/ai/classify', formData);
 
       if (res.data?.success) {
         const analysis = res.data.analysis;
@@ -133,15 +140,14 @@ export default function CitizenDashboard() {
         formData.append('imageUrl', imagePreview);
       }
 
-      const res = await API.post('/complaints', formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await API.post('/complaints', formData);
 
       if (res.data?.success) {
         setShowReportModal(false);
         resetForm();
         fetchComplaints();
-        alert('Waste complaint submitted successfully! AI Vision analyzed and sent live alert to Authorities.');
+        refreshUser();
+        alert('Waste complaint submitted successfully! AI Vision analyzed and saved to database.');
       }
     } catch (err) {
       alert(err.response?.data?.message || 'Failed to submit report');
@@ -186,7 +192,7 @@ export default function CitizenDashboard() {
           <div className="glass-card px-4 py-3 rounded-2xl border border-amber-500/30 text-center">
             <div className="flex items-center gap-1.5 text-amber-400 font-extrabold text-lg">
               <Award className="w-5 h-5" />
-              {user?.stats?.pointsEarned || 240} pts
+              {user?.stats?.pointsEarned ?? 0} pts
             </div>
             <span className="text-[10px] text-slate-400 uppercase tracking-wider block">Citizen Rewards</span>
           </div>
@@ -211,7 +217,7 @@ export default function CitizenDashboard() {
           </h2>
 
           <button
-            onClick={fetchComplaints}
+            onClick={() => fetchComplaints()}
             className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white hover:border-slate-700 text-xs flex items-center gap-1.5 transition-all"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />

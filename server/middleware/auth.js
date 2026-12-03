@@ -16,12 +16,11 @@ export const protect = async (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'smartwaste_super_secret_jwt_key_2026');
     req.user = await User.findById(decoded.id).select('-password');
-    
-    // If DB is disconnected or mock user in token
+
     if (!req.user) {
-      req.user = decoded; // Fallback to payload data
+      return res.status(401).json({ success: false, message: 'Not authorized, user account not found' });
     }
-    
+
     next();
   } catch (error) {
     return res.status(401).json({ success: false, message: 'Not authorized, token invalid or expired' });

@@ -35,6 +35,7 @@ export const createComplaint = async (req, res, next) => {
     // 1. Run AI Vision Analysis
     const aiResult = await analyzeWasteImage(imageBuffer || imageUrl, {
       filename: req.file?.originalname || title,
+      mimeType: req.file?.mimetype,
       description
     });
 
@@ -203,10 +204,22 @@ export const assignWorker = async (req, res, next) => {
 export const updateStatus = async (req, res, next) => {
   try {
     const { status, resolutionNotes } = req.body;
+    const allowedStatuses = ['Pending', 'Assigned', 'In Progress', 'Resolved', 'Rejected'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: 'Invalid status value' });
+    }
+
     const complaint = await Complaint.findById(req.params.id);
 
     if (!complaint) {
       return res.status(404).json({ success: false, message: 'Complaint not found' });
+    }
+
+    if (
+      req.user.role === 'Worker' &&
+      complaint.assignedWorkerId?.toString() !== req.user._id.toString()
+    ) {
+      return res.status(403).json({ success: false, message: 'Not authorized to update a task not assigned to you' });
     }
 
     let afterImageUrl = complaint.afterImage;

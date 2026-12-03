@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapView from '../components/MapView';
 import StatusBadge from '../components/StatusBadge';
@@ -19,6 +20,7 @@ import {
 
 export default function WorkerDashboard() {
   const { user } = useAuth();
+  const { lastEventAt } = useSocket();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -34,8 +36,14 @@ export default function WorkerDashboard() {
     fetchTasks();
   }, []);
 
-  const fetchTasks = async () => {
-    setLoading(true);
+  useEffect(() => {
+    if (lastEventAt) {
+      fetchTasks(true);
+    }
+  }, [lastEventAt]);
+
+  const fetchTasks = async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await API.get('/complaints');
       if (res.data?.success) {
@@ -44,7 +52,7 @@ export default function WorkerDashboard() {
     } catch (err) {
       console.error('Failed to fetch worker tasks:', err);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -80,9 +88,7 @@ export default function WorkerDashboard() {
         formData.append('afterImage', afterPreview);
       }
 
-      const res = await API.put(`/complaints/${selectedTask._id}/status`, formData, {
-        headers: { 'Content-Type': 'multipart/form-data' }
-      });
+      const res = await API.put(`/complaints/${selectedTask._id}/status`, formData);
 
       if (res.data?.success) {
         setSelectedTask(null);
@@ -149,7 +155,7 @@ export default function WorkerDashboard() {
             Assigned Complaints List ({complaints.length})
           </h2>
           <button
-            onClick={fetchTasks}
+            onClick={() => fetchTasks()}
             className="p-2 rounded-xl bg-slate-900 border border-slate-800 text-slate-400 hover:text-white text-xs flex items-center gap-1.5"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} /> Refresh

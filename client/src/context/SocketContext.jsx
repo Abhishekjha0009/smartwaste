@@ -8,6 +8,7 @@ export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const [socket, setSocket] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [lastEventAt, setLastEventAt] = useState(0);
 
   useEffect(() => {
     // Determine Socket URL dynamically based on environment
@@ -18,7 +19,11 @@ export const SocketProvider = ({ children }) => {
 
     if (!socketUrl) {
       console.log('📡 Real-time Socket Server URL not configured for production environment. Polling mode active.');
-      return;
+      if (!user) return;
+      const pollTimer = setInterval(() => {
+        setLastEventAt(Date.now());
+      }, 15000);
+      return () => clearInterval(pollTimer);
     }
 
     const newSocket = io(socketUrl, {
@@ -36,18 +41,26 @@ export const SocketProvider = ({ children }) => {
     // Listen for Real-Time Event Notifications
     newSocket.on('complaint:created', (data) => {
       addNotification({ id: Date.now(), type: 'info', title: 'New Waste Report', message: data.message, time: 'Just now' });
+      setLastEventAt(Date.now());
     });
 
     newSocket.on('task:assigned', (data) => {
       addNotification({ id: Date.now(), type: 'warning', title: 'New Task Assigned', message: data.message, time: 'Just now' });
+      setLastEventAt(Date.now());
     });
 
     newSocket.on('complaint:resolved', (data) => {
       addNotification({ id: Date.now(), type: 'success', title: 'Task Resolved!', message: data.message, time: 'Just now' });
+      setLastEventAt(Date.now());
     });
 
     newSocket.on('complaint:updated', (data) => {
       addNotification({ id: Date.now(), type: 'info', title: 'Status Update', message: data.message, time: 'Just now' });
+      setLastEventAt(Date.now());
+    });
+
+    newSocket.on('task:status_changed', () => {
+      setLastEventAt(Date.now());
     });
 
     setSocket(newSocket);
@@ -66,7 +79,7 @@ export const SocketProvider = ({ children }) => {
   };
 
   return (
-    <SocketContext.Provider value={{ socket, notifications, removeNotification, addNotification }}>
+    <SocketContext.Provider value={{ socket, notifications, removeNotification, addNotification, lastEventAt }}>
       {children}
     </SocketContext.Provider>
   );

@@ -24,6 +24,7 @@ export const classifyWasteImage = async (req, res, next) => {
 
     const analysis = await analyzeWasteImage(imageBuffer || imageUrl, {
       filename: req.file?.originalname || 'waste_sample.jpg',
+      mimeType: req.file?.mimetype,
       description: req.body.description || ''
     });
 

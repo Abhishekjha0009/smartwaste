@@ -46,16 +46,45 @@ export const getDashboardAnalytics = async (req, res, next) => {
       { name: 'Resolved', value: resolvedCount, color: '#10B981' }
     ];
 
-    // Weekly Trend Data for Area/Line Charts
-    const trendData = [
-      { day: 'Mon', reported: 12, resolved: 10, avgHours: 2.1 },
-      { day: 'Tue', reported: 18, resolved: 15, avgHours: 1.8 },
-      { day: 'Wed', reported: 15, resolved: 14, avgHours: 2.4 },
-      { day: 'Thu', reported: 22, resolved: 19, avgHours: 1.9 },
-      { day: 'Fri', reported: 28, resolved: 25, avgHours: 2.0 },
-      { day: 'Sat', reported: 35, resolved: 30, avgHours: 2.6 },
-      { day: 'Sun', reported: 20, resolved: 22, avgHours: 1.7 }
-    ];
+    // Weekly Trend Data for Area/Line Charts (computed from real MongoDB complaints over last 7 days)
+    const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const sevenDaysAgo = new Date();
+    sevenDaysAgo.setHours(0, 0, 0, 0);
+    sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+
+    const recentComplaints = await Complaint.find({
+      $or: [
+        { createdAt: { $gte: sevenDaysAgo } },
+        { resolvedAt: { $gte: sevenDaysAgo } }
+      ]
+    }).select('createdAt resolvedAt');
+
+    const trendMap = {};
+    const orderedKeys = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(sevenDaysAgo);
+      d.setDate(sevenDaysAgo.getDate() + i);
+      const key = d.toISOString().slice(0, 10);
+      orderedKeys.push(key);
+      trendMap[key] = {
+        day: dayNames[d.getDay()],
+        reported: 0,
+        resolved: 0
+      };
+    }
+
+    recentComplaints.forEach((item) => {
+      if (item.createdAt) {
+        const createdKey = new Date(item.createdAt).toISOString().slice(0, 10);
+        if (trendMap[createdKey]) trendMap[createdKey].reported += 1;
+      }
+      if (item.resolvedAt) {
+        const resolvedKey = new Date(item.resolvedAt).toISOString().slice(0, 10);
+        if (trendMap[resolvedKey]) trendMap[resolvedKey].resolved += 1;
+      }
+    });
+
+    const trendData = orderedKeys.map((key) => trendMap[key]);
 
     // Worker Performance Stats
     const workers = await User.find({ role: 'Worker' }).select('name phone stats avatar assignedZone');

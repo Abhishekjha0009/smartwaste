@@ -7,12 +7,15 @@ const API = axios.create({
   }
 });
 
-// Request Interceptor: Attach Bearer JWT token if present
+// Request Interceptor: Attach Bearer JWT token and let browser set boundary for FormData
 API.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('smartwaste_token');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+    }
+    if (config.data instanceof FormData) {
+      delete config.headers['Content-Type'];
     }
     return config;
   },

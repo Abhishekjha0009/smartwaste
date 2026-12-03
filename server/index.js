@@ -29,7 +29,9 @@ const io = new Server(server, {
 });
 
 // Connect Database
-connectDB();
+connectDB().catch((err) => {
+  console.warn('[Database Warning] Initial MongoDB connection failed:', err.message);
+});
 
 // Initialize Real-time Socket Service
 initSocket(io);

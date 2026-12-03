@@ -92,7 +92,7 @@ export default function RegisterPage() {
               <input
                 type="password"
                 required
-                minlength="6"
+                minLength={6}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full glass-input pl-10 text-sm"
