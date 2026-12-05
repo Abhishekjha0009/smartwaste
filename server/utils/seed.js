@@ -1,10 +1,11 @@
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
 import User from '../models/User.js';
 import Complaint from '../models/Complaint.js';
 import Category from '../models/Category.js';
 
-dotenv.config();
+dotenv.config({ path: fileURLToPath(new URL('../.env', import.meta.url)) });
 
 const seedData = async () => {
   try {

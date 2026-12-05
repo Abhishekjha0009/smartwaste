@@ -3,6 +3,7 @@ import http from 'http';
 import { Server } from 'socket.io';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
 import { connectDB } from './config/db.js';
 import { initSocket } from './services/socketService.js';
 import { errorHandler } from './middleware/errorHandler.js';
@@ -14,7 +15,9 @@ import analyticsRoutes from './routes/analyticsRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import aiRoutes from './routes/aiRoutes.js';
 
-dotenv.config();
+import mongoose from 'mongoose';
+
+dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 
 const app = express();
 const server = http.createServer(app);
@@ -53,8 +56,11 @@ app.use('/api/ai', aiRoutes);
 
 // System Health Endpoint
 app.get('/api/health', (req, res) => {
-  res.json({
-    status: 'online',
+  const dbReady = mongoose.connection.readyState === 1;
+  res.status(dbReady ? 200 : 503).json({
+    status: dbReady ? 'online' : 'degraded',
+    database: dbReady ? 'connected' : 'disconnected',
+    dbName: mongoose.connection.name || null,
     system: 'SmartWaste API Gateway',
     timestamp: new Date().toISOString(),
     aiEngine: process.env.GEMINI_API_KEY ? 'Active (Gemini Vision)' : 'Active (Integrated AI Classifier)'
@@ -78,7 +84,7 @@ const startServer = (portToTry) => {
 
 server.on('error', (err) => {
   if (err.code === 'EADDRINUSE') {
-    console.warn(`[Port Conflict] Port ${PORT} is currently in use. Trying port ${PORT + 1}...`);
+    console.warn(`[Port Conflict] Port ${PORT} is currently in use (stop the older process on ${PORT} or Vite proxy /api will still hit the old server). Trying port ${PORT + 1}...`);
     PORT = PORT + 1;
     setTimeout(() => startServer(PORT), 500);
   } else {

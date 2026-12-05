@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
+import { fileURLToPath } from 'url';
 import mongoose from 'mongoose';
 import { connectDB } from '../server/config/db.js';
 import { errorHandler } from '../server/middleware/errorHandler.js';
@@ -13,6 +14,9 @@ import userRoutes from '../server/routes/userRoutes.js';
 import aiRoutes from '../server/routes/aiRoutes.js';
 
 dotenv.config();
+if (!process.env.MONGODB_URI) {
+  dotenv.config({ path: fileURLToPath(new URL('../server/.env', import.meta.url)) });
+}
 
 const app = express();
 
@@ -58,6 +62,7 @@ app.get('/api/health', (req, res) => {
   res.status(dbReady ? 200 : 503).json({
     status: dbReady ? 'online' : 'degraded',
     database: dbReady ? 'connected' : 'disconnected',
+    dbName: mongoose.connection.name || null,
     cloudinaryConfigured: hasCloudinary,
     system: 'SmartWaste API Gateway (Vercel Serverless)',
     timestamp: new Date().toISOString(),

@@ -13,7 +13,12 @@ const generateToken = (id, role) => {
 // @access  Public
 export const registerUser = async (req, res, next) => {
   try {
-    const { name, email, password, role, phone, assignedZone } = req.body;
+    const { name, password, role, phone, assignedZone } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+
+    if (!name || !email || !password) {
+      return res.status(400).json({ success: false, message: 'Name, email, and password are required' });
+    }
 
     // Check if user already exists
     const userExists = await User.findOne({ email });
@@ -57,7 +62,8 @@ export const registerUser = async (req, res, next) => {
 // @access  Public
 export const loginUser = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+    const password = req.body.password;
 
     if (!email || !password) {
       return res.status(400).json({ success: false, message: 'Please provide email and password' });
