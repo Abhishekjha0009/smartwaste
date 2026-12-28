@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertTriangle, AlertOctagon, ShieldAlert, Check } from 'lucide-react';
+import { AlertTriangle } from 'lucide-react';
 
 export default function SeverityBadge({ severity }) {
   const getStyle = (sev) => {

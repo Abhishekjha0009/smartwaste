@@ -3,10 +3,10 @@ import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import L from 'leaflet';
 import StatusBadge from './StatusBadge';
 import SeverityBadge from './SeverityBadge';
-import { MapPin, ArrowUpRight } from 'lucide-react';
+import { MapPin } from 'lucide-react';
 
 // Custom Leaflet Pin Icon generator
-const createCustomIcon = (status, severity) => {
+const createCustomIcon = (status) => {
   let color = '#3B82F6'; // default blue
   if (status === 'Pending') color = '#EF4444'; // Red
   if (status === 'Assigned') color = '#F59E0B'; // Amber
@@ -50,7 +50,7 @@ export default function MapView({ complaints = [], height = "450px", center = [2
             <Marker
               key={item._id}
               position={[lat, lng]}
-              icon={createCustomIcon(item.status, item.severity)}
+              icon={createCustomIcon(item.status)}
             >
               <Popup>
                 <div className="p-1 space-y-2 max-w-xs text-slate-100">

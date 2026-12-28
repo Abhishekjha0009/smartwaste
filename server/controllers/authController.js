@@ -1,9 +1,10 @@
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
+import { getJwtSecret } from '../config/jwt.js';
 
 // Helper to sign JWT Token
 const generateToken = (id, role) => {
-  return jwt.sign({ id, role }, process.env.JWT_SECRET || 'smartwaste_super_secret_jwt_key_2026', {
+  return jwt.sign({ id, role }, getJwtSecret(), {
     expiresIn: process.env.JWT_EXPIRE || '30d'
   });
 };
@@ -20,6 +21,21 @@ export const registerUser = async (req, res, next) => {
       return res.status(400).json({ success: false, message: 'Name, email, and password are required' });
     }
 
+    const allowedRoles = ['Citizen', 'Worker', 'Authority', 'Admin'];
+    const selectedRole = role || 'Citizen';
+    if (!allowedRoles.includes(selectedRole)) {
+      return res.status(400).json({ success: false, message: 'Invalid role selected' });
+    }
+
+    const isProd = process.env.NODE_ENV === 'production' || Boolean(process.env.VERCEL);
+    const allowDemoRegistration = process.env.ALLOW_DEMO_REGISTRATION === 'true';
+    if (isProd && !allowDemoRegistration && ['Admin', 'Authority'].includes(selectedRole)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin and Authority accounts cannot be self-registered in production. Please contact an administrator.'
+      });
+    }
+
     // Check if user already exists
     const userExists = await User.findOne({ email });
     if (userExists) {
@@ -31,7 +47,7 @@ export const registerUser = async (req, res, next) => {
       name,
       email,
       password,
-      role: role || 'Citizen',
+      role: selectedRole,
       phone: phone || '',
       assignedZone: assignedZone || 'Central District'
     });
@@ -101,7 +117,10 @@ export const loginUser = async (req, res, next) => {
 // @access  Private
 export const getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id);
+    const user = await User.findById(req.user._id || req.user.id);
+    if (!user) {
+      return res.status(404).json({ success: false, message: 'User account not found' });
+    }
     res.json({
       success: true,
       user: {

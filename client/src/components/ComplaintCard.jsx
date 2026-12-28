@@ -1,11 +1,19 @@
 import React, { useState } from 'react';
 import StatusBadge from './StatusBadge';
 import SeverityBadge from './SeverityBadge';
-import { MapPin, Cpu, Calendar, User, ArrowRight, Eye, CheckCircle, Sparkles } from 'lucide-react';
+import { MapPin, Cpu, Calendar, User, ArrowRight, Eye, CheckCircle, Edit3, Trash2 } from 'lucide-react';
 import AiAnalysisModal from './AiAnalysisModal';
 
-export default function ComplaintCard({ complaint, onAssignClick, onUpdateClick, currentRole }) {
+export default function ComplaintCard({
+  complaint,
+  onAssignClick,
+  onUpdateClick,
+  onEditClick,
+  onDeleteClick,
+  currentRole
+}) {
   const [showAiModal, setShowAiModal] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const getCategoryColor = (cat) => {
     switch (cat) {
@@ -90,7 +98,7 @@ export default function ComplaintCard({ complaint, onAssignClick, onUpdateClick,
         </div>
 
         {/* Card Footer Actions */}
-        <div className="p-4 bg-slate-900/40 border-t border-slate-800/80 flex items-center justify-between gap-2">
+        <div className="p-4 bg-slate-900/40 border-t border-slate-800/80 flex items-center justify-between gap-2 flex-wrap">
           <button
             onClick={() => setShowAiModal(true)}
             className="px-3 py-1.5 rounded-xl border border-slate-700 hover:border-slate-600 text-xs font-medium text-slate-300 flex items-center gap-1.5 transition-all"
@@ -98,23 +106,65 @@ export default function ComplaintCard({ complaint, onAssignClick, onUpdateClick,
             <Eye className="w-3.5 h-3.5" /> AI Details
           </button>
 
-          {currentRole === 'Authority' && complaint.status === 'Pending' && (
-            <button
-              onClick={() => onAssignClick && onAssignClick(complaint)}
-              className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-eco-500 to-teal-500 hover:from-eco-400 hover:to-teal-400 text-slate-950 font-semibold text-xs flex items-center gap-1 shadow-glow-emerald transition-all"
-            >
-              Assign Worker <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          )}
+          <div className="flex items-center gap-2 ml-auto">
+            {onEditClick && (currentRole === 'Admin' || complaint.status === 'Pending') && (
+              <button
+                onClick={() => onEditClick(complaint)}
+                title="Edit complaint"
+                className="px-2.5 py-1.5 rounded-xl border border-slate-700 hover:border-eco-500/50 text-xs font-medium text-slate-300 hover:text-eco-400 flex items-center gap-1 transition-all"
+              >
+                <Edit3 className="w-3.5 h-3.5" /> Edit
+              </button>
+            )}
 
-          {currentRole === 'Worker' && (complaint.status === 'Assigned' || complaint.status === 'In Progress') && (
-            <button
-              onClick={() => onUpdateClick && onUpdateClick(complaint)}
-              className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center gap-1 transition-all"
-            >
-              Update Status <CheckCircle className="w-3.5 h-3.5" />
-            </button>
-          )}
+            {onDeleteClick && (
+              confirmDelete ? (
+                <div className="flex items-center gap-1">
+                  <button
+                    onClick={() => {
+                      setConfirmDelete(false);
+                      onDeleteClick(complaint._id);
+                    }}
+                    className="px-2.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-semibold transition-all"
+                  >
+                    Confirm
+                  </button>
+                  <button
+                    onClick={() => setConfirmDelete(false)}
+                    className="px-2 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs"
+                  >
+                    No
+                  </button>
+                </div>
+              ) : (
+                <button
+                  onClick={() => setConfirmDelete(true)}
+                  title="Delete complaint"
+                  className="px-2.5 py-1.5 rounded-xl border border-rose-500/30 text-rose-400 hover:bg-rose-500/10 text-xs font-medium flex items-center gap-1 transition-all"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                </button>
+              )
+            )}
+
+            {(currentRole === 'Authority' || currentRole === 'Admin') && complaint.status === 'Pending' && (
+              <button
+                onClick={() => onAssignClick && onAssignClick(complaint)}
+                className="px-3.5 py-1.5 rounded-xl bg-gradient-to-r from-eco-500 to-teal-500 hover:from-eco-400 hover:to-teal-400 text-slate-950 font-semibold text-xs flex items-center gap-1 shadow-glow-emerald transition-all"
+              >
+                Assign Worker <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            )}
+
+            {currentRole === 'Worker' && (complaint.status === 'Assigned' || complaint.status === 'In Progress') && (
+              <button
+                onClick={() => onUpdateClick && onUpdateClick(complaint)}
+                className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-xs flex items-center gap-1 transition-all"
+              >
+                Update Status <CheckCircle className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

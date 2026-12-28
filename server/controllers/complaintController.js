@@ -29,8 +29,10 @@ export const createComplaint = async (req, res, next) => {
       imageUrl = 'https://images.unsplash.com/photo-1530587191325-3db32d826c18?auto=format&fit=crop&q=80&w=800';
     }
 
-    const parsedLat = parseFloat(latitude) || 28.6139;
-    const parsedLng = parseFloat(longitude) || 77.2090;
+    const rawLat = parseFloat(latitude);
+    const rawLng = parseFloat(longitude);
+    const parsedLat = Number.isFinite(rawLat) && rawLat >= -90 && rawLat <= 90 ? rawLat : 28.6139;
+    const parsedLng = Number.isFinite(rawLng) && rawLng >= -180 && rawLng <= 180 ? rawLng : 77.2090;
 
     // 1. Run AI Vision Analysis
     const aiResult = await analyzeWasteImage(imageBuffer || imageUrl, {
@@ -57,7 +59,7 @@ export const createComplaint = async (req, res, next) => {
         latitude: parsedLat,
         longitude: parsedLng,
         address: address || 'Current Detected Location',
-        area: area || 'Downtown Central'
+        area: area || req.user.assignedZone || 'Downtown Central'
       },
       category: finalCategory,
       severity: finalSeverity,
@@ -150,6 +152,14 @@ export const getComplaintById = async (req, res, next) => {
       return res.status(404).json({ success: false, message: 'Complaint not found' });
     }
 
+    const isCitizenOwner = complaint.citizenId?._id?.toString() === req.user._id.toString();
+    const isAssignedWorker = complaint.assignedWorkerId?._id?.toString() === req.user._id.toString();
+    const isSupervisor = req.user.role === 'Authority' || req.user.role === 'Admin';
+
+    if (!isSupervisor && !isCitizenOwner && !isAssignedWorker) {
+      return res.status(403).json({ success: false, message: 'Not authorized to view this complaint' });
+    }
+
     res.json({ success: true, complaint });
   } catch (error) {
     next(error);
@@ -171,6 +181,10 @@ export const assignWorker = async (req, res, next) => {
     const complaint = await Complaint.findById(req.params.id);
     if (!complaint) {
       return res.status(404).json({ success: false, message: 'Complaint not found' });
+    }
+
+    if (complaint.status === 'Resolved') {
+      return res.status(400).json({ success: false, message: 'Cannot assign worker to an already resolved complaint' });
     }
 
     complaint.assignedWorkerId = worker._id;
@@ -237,13 +251,14 @@ export const updateStatus = async (req, res, next) => {
       afterImageUrl = 'https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&q=80&w=800';
     }
 
+    const wasAlreadyResolved = complaint.status === 'Resolved';
     complaint.status = status;
-    if (resolutionNotes) complaint.resolutionNotes = resolutionNotes;
+    if (resolutionNotes !== undefined) complaint.resolutionNotes = resolutionNotes;
     if (afterImageUrl) complaint.afterImage = afterImageUrl;
 
-    if (status === 'Resolved') {
+    if (status === 'Resolved' && !wasAlreadyResolved) {
       complaint.resolvedAt = new Date();
-      // Increment worker completed tasks stat
+      // Increment worker completed tasks stat only on first resolution
       if (complaint.assignedWorkerId) {
         await User.findByIdAndUpdate(complaint.assignedWorkerId, {
           $inc: { 'stats.tasksCompleted': 1 }
@@ -280,6 +295,62 @@ export const updateStatus = async (req, res, next) => {
   }
 };
 
+// @desc    Update complaint details
+// @route   PUT /api/complaints/:id
+// @access  Private (Citizen creator while Pending, or Admin)
+export const updateComplaint = async (req, res, next) => {
+  try {
+    const complaint = await Complaint.findById(req.params.id);
+    if (!complaint) {
+      return res.status(404).json({ success: false, message: 'Complaint not found' });
+    }
+
+    const isOwner = complaint.citizenId.toString() === req.user._id.toString();
+    const isAdmin = req.user.role === 'Admin';
+
+    if (!isAdmin && !isOwner) {
+      return res.status(403).json({ success: false, message: 'Not authorized to edit this complaint' });
+    }
+
+    if (!isAdmin && complaint.status !== 'Pending') {
+      return res.status(400).json({ success: false, message: 'Only pending complaints can be edited by citizens' });
+    }
+
+    const { title, description, category, severity, address, area, latitude, longitude } = req.body;
+
+    if (title !== undefined && title.trim()) complaint.title = title.trim();
+    if (description !== undefined) complaint.description = description;
+    if (category) complaint.category = category;
+    if (severity) complaint.severity = severity;
+    if (address !== undefined) complaint.location.address = address;
+    if (area !== undefined && area.trim()) complaint.location.area = area.trim();
+
+    if (latitude !== undefined && longitude !== undefined) {
+      const lat = parseFloat(latitude);
+      const lng = parseFloat(longitude);
+      if (Number.isFinite(lat) && lat >= -90 && lat <= 90) complaint.location.latitude = lat;
+      if (Number.isFinite(lng) && lng >= -180 && lng <= 180) complaint.location.longitude = lng;
+    }
+
+    complaint.timeline.push({
+      status: complaint.status,
+      note: 'Complaint details updated.',
+      updatedBy: req.user.name
+    });
+
+    await complaint.save();
+    emitTaskStatusUpdated(complaint);
+
+    res.json({
+      success: true,
+      message: 'Complaint updated successfully',
+      complaint
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
 // @desc    Delete complaint
 // @route   DELETE /api/complaints/:id
 // @access  Private (Admin or Citizen creator)
@@ -295,6 +366,7 @@ export const deleteComplaint = async (req, res, next) => {
     }
 
     await complaint.deleteOne();
+    emitTaskStatusUpdated(complaint);
     res.json({ success: true, message: 'Complaint deleted successfully' });
   } catch (error) {
     next(error);

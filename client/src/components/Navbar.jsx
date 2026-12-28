@@ -6,12 +6,7 @@ import {
   Sparkles,
   Bell,
   LogOut,
-  User,
-  Shield,
-  Briefcase,
   LayoutDashboard,
-  MapPin,
-  CheckCircle2,
   Menu,
   X
 } from 'lucide-react';

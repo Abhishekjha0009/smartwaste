@@ -8,6 +8,7 @@ export default function RegisterPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [role, setRole] = useState('Citizen');
+  const allowPrivilegedRoles = import.meta.env.DEV || import.meta.env.VITE_ALLOW_DEMO_REGISTRATION === 'true';
   const [phone, setPhone] = useState('');
   const [assignedZone, setAssignedZone] = useState('Central District');
   const [error, setError] = useState('');
@@ -110,9 +111,18 @@ export default function RegisterPage() {
             >
               <option value="Citizen">Citizen (Report & Track Waste)</option>
               <option value="Worker">Worker (Sanitation Crew)</option>
-              <option value="Authority">Authority (Municipal Management)</option>
-              <option value="Admin">Admin (System Administrator)</option>
+              {allowPrivilegedRoles && (
+                <>
+                  <option value="Authority">Authority (Municipal Management)</option>
+                  <option value="Admin">Admin (System Administrator)</option>
+                </>
+              )}
             </select>
+            {!allowPrivilegedRoles && (
+              <p className="text-[11px] text-slate-500 mt-1">
+                Authority & Admin privileges are assigned by a System Administrator.
+              </p>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-3">

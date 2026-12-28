@@ -4,18 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapPicker from '../components/MapPicker';
-import StatusBadge from '../components/StatusBadge';
-import SeverityBadge from '../components/SeverityBadge';
 import {
   PlusCircle,
   Sparkles,
   Camera,
-  MapPin,
   Cpu,
   Award,
   Clock,
-  CheckCircle2,
-  AlertTriangle,
   RefreshCw,
   X,
   FileText
@@ -27,7 +22,7 @@ export default function CitizenDashboard() {
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showReportModal, setShowReportModal] = useState(false);
-  const [activeTab, setActiveTab] = useState('my-reports');
+  const [editingComplaint, setEditingComplaint] = useState(null);
 
   // Report Form State
   const [title, setTitle] = useState('');
@@ -35,6 +30,7 @@ export default function CitizenDashboard() {
   const [category, setCategory] = useState('');
   const [severity, setSeverity] = useState('');
   const [address, setAddress] = useState('');
+  const [area, setArea] = useState('');
   const [latitude, setLatitude] = useState(28.6139);
   const [longitude, setLongitude] = useState(77.2090);
   const [imageFile, setImageFile] = useState(null);
@@ -55,7 +51,7 @@ export default function CitizenDashboard() {
       fetchComplaints(true);
       refreshUser();
     }
-  }, [lastEventAt]);
+  }, [lastEventAt, refreshUser]);
 
   const fetchComplaints = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -74,6 +70,9 @@ export default function CitizenDashboard() {
   const handleImageChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (imagePreview && imagePreview.startsWith('blob:')) {
+        URL.revokeObjectURL(imagePreview);
+      }
       setImageFile(file);
       const url = URL.createObjectURL(file);
       setImagePreview(url);
@@ -117,52 +116,122 @@ export default function CitizenDashboard() {
     }
   };
 
+  const handleOpenNewModal = () => {
+    resetForm();
+    setEditingComplaint(null);
+    setArea(user?.assignedZone || '');
+    setShowReportModal(true);
+  };
+
+  const handleOpenEditModal = (complaint) => {
+    setEditingComplaint(complaint);
+    setTitle(complaint.title || '');
+    setDescription(complaint.description || '');
+    setCategory(complaint.category || '');
+    setSeverity(complaint.severity || '');
+    setAddress(complaint.location?.address || '');
+    setArea(complaint.location?.area || '');
+    setLatitude(complaint.location?.latitude ?? 28.6139);
+    setLongitude(complaint.location?.longitude ?? 77.2090);
+    setImageFile(null);
+    setImagePreview(complaint.imageUrl || '');
+    setAiResult(complaint.aiClassification || null);
+    setShowReportModal(true);
+  };
+
+  const handleDeleteComplaint = async (complaintId) => {
+    try {
+      const res = await API.delete(`/complaints/${complaintId}`);
+      if (res.data?.success) {
+        fetchComplaints(true);
+        showToast('Complaint deleted successfully.', 'success');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete complaint', 'error');
+    }
+  };
+
   const handleSubmitReport = async (e) => {
     e.preventDefault();
-    if (!imageFile && !imagePreview) {
+    if (!editingComplaint && !imageFile && !imagePreview) {
       showToast('Please attach a waste image before submitting.', 'warning');
       return;
     }
 
     setSubmitting(true);
     try {
-      const formData = new FormData();
-      formData.append('title', title || 'Waste Cleanup Report');
-      formData.append('description', description);
-      formData.append('category', category || 'Mixed');
-      formData.append('severity', severity || 'Medium');
-      formData.append('latitude', latitude);
-      formData.append('longitude', longitude);
-      formData.append('address', address || 'Pin point on map');
-
-      if (imageFile) {
-        formData.append('image', imageFile);
+      let res;
+      if (editingComplaint) {
+        res = await API.put(`/complaints/${editingComplaint._id}`, {
+          title: title || 'Waste Cleanup Report',
+          description,
+          category: category || 'Mixed',
+          severity: severity || 'Medium',
+          latitude,
+          longitude,
+          address: address || 'Pin point on map',
+          area: area || user?.assignedZone || 'Central Sector'
+        });
       } else {
-        formData.append('imageUrl', imagePreview);
-      }
+        const formData = new FormData();
+        formData.append('title', title || 'Waste Cleanup Report');
+        formData.append('description', description);
+        formData.append('category', category || 'Mixed');
+        formData.append('severity', severity || 'Medium');
+        formData.append('latitude', latitude);
+        formData.append('longitude', longitude);
+        formData.append('address', address || 'Pin point on map');
+        formData.append('area', area || user?.assignedZone || 'Central Sector');
 
-      const res = await API.post('/complaints', formData);
+        if (imageFile) {
+          formData.append('image', imageFile);
+        } else {
+          formData.append('imageUrl', imagePreview);
+        }
+
+        res = await API.post('/complaints', formData);
+      }
 
       if (res.data?.success) {
         setShowReportModal(false);
+        setEditingComplaint(null);
         resetForm();
         fetchComplaints();
         refreshUser();
-        showToast('Waste complaint submitted and analyzed successfully!', 'success');
+        if (res.data.duplicateWarning) {
+          showToast(
+            `Report saved! Note: similar active report nearby (~${res.data.duplicateWarning.distanceMeters}m away).`,
+            'warning'
+          );
+        } else {
+          showToast(
+            editingComplaint
+              ? 'Waste complaint updated successfully!'
+              : 'Waste complaint submitted and analyzed successfully!',
+            'success'
+          );
+        }
       }
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to submit report', 'error');
+      showToast(err.response?.data?.message || 'Failed to save report', 'error');
     } finally {
       setSubmitting(false);
     }
   };
 
   const resetForm = () => {
+    if (imagePreview && imagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(imagePreview);
+    }
+    setEditingComplaint(null);
     setTitle('');
     setDescription('');
     setCategory('');
     setSeverity('');
     setAddress('');
+    setArea('');
+    setLatitude(28.6139);
+    setLongitude(77.2090);
     setImageFile(null);
     setImagePreview('');
     setAiResult(null);
@@ -199,7 +268,7 @@ export default function CitizenDashboard() {
           </div>
 
           <button
-            onClick={() => setShowReportModal(true)}
+            onClick={handleOpenNewModal}
             className="px-6 py-3.5 rounded-2xl bg-gradient-to-r from-eco-500 to-teal-500 hover:from-eco-400 hover:to-teal-400 text-slate-950 font-extrabold text-sm shadow-glow-emerald flex items-center gap-2 transition-all transform hover:scale-105"
           >
             <PlusCircle className="w-5 h-5" />
@@ -242,7 +311,7 @@ export default function CitizenDashboard() {
               Help keep your city clean! Click "File Waste Report" to upload a photo and notify municipal workers.
             </p>
             <button
-              onClick={() => setShowReportModal(true)}
+              onClick={handleOpenNewModal}
               className="px-5 py-2.5 rounded-xl bg-eco-500 text-slate-950 font-bold text-xs"
             >
               Report First Waste Mound
@@ -255,6 +324,8 @@ export default function CitizenDashboard() {
                 <ComplaintCard
                   complaint={item}
                   currentRole="Citizen"
+                  onEditClick={handleOpenEditModal}
+                  onDeleteClick={handleDeleteComplaint}
                 />
                 
                 {/* Timeline Modal Trigger */}
@@ -272,22 +343,29 @@ export default function CitizenDashboard() {
 
       </div>
 
-      {/* NEW REPORT WIZARD MODAL */}
+      {/* NEW / EDIT REPORT WIZARD MODAL */}
       {showReportModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md overflow-y-auto animate-in fade-in">
-          <div className="glass-card max-w-2xl w-full rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl space-y-6 my-8">
+          <div className="glass-card max-w-2xl w-full rounded-3xl p-6 sm:p-8 border border-slate-800 shadow-2xl space-y-6 my-8 max-h-[90vh] overflow-y-auto">
             
             {/* Modal Header */}
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">
               <div>
                 <h3 className="text-xl font-extrabold text-white flex items-center gap-2">
                   <Sparkles className="w-5 h-5 text-eco-400" />
-                  Report Waste Incident
+                  {editingComplaint ? 'Edit Waste Incident' : 'Report Waste Incident'}
                 </h3>
-                <p className="text-xs text-slate-400">AI Vision will auto-detect category & severity</p>
+                <p className="text-xs text-slate-400">
+                  {editingComplaint
+                    ? 'Update title, category, description, or pinned location'
+                    : 'AI Vision will auto-detect category & severity'}
+                </p>
               </div>
               <button
-                onClick={() => setShowReportModal(false)}
+                onClick={() => {
+                  setShowReportModal(false);
+                  setEditingComplaint(null);
+                }}
                 className="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-slate-800"
               >
                 <X className="w-5 h-5" />
@@ -296,7 +374,8 @@ export default function CitizenDashboard() {
 
             <form onSubmit={handleSubmitReport} className="space-y-5">
               
-              {/* Step 1: Upload Image & AI Vision Preview */}
+              {/* Step 1: Upload Image & AI Vision Preview (only for new reports) */}
+              {!editingComplaint && (
               <div className="space-y-3">
                 <label className="text-xs font-semibold text-slate-300 block">
                   1. Upload Waste Photo (Camera / File) *
@@ -352,6 +431,7 @@ export default function CitizenDashboard() {
                   </div>
                 )}
               </div>
+              )}
 
               {/* Step 2: Details */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -407,22 +487,37 @@ export default function CitizenDashboard() {
                 }}
               />
 
-              <div>
-                <label className="text-xs font-semibold text-slate-300 block mb-1">Address / Landmark Note</label>
-                <input
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="e.g. Sector 4, Opposite Bus Stand Gate 2"
-                  className="w-full glass-input text-xs"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Address / Landmark Note</label>
+                  <input
+                    type="text"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    placeholder="e.g. Sector 4, Opposite Bus Stand Gate 2"
+                    className="w-full glass-input text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-slate-300 block mb-1">Zone / Area</label>
+                  <input
+                    type="text"
+                    value={area}
+                    onChange={(e) => setArea(e.target.value)}
+                    placeholder="e.g. Central Market Zone"
+                    className="w-full glass-input text-xs"
+                  />
+                </div>
               </div>
 
               {/* Submit Buttons */}
               <div className="pt-3 border-t border-slate-800 flex justify-end gap-3">
                 <button
                   type="button"
-                  onClick={() => setShowReportModal(false)}
+                  onClick={() => {
+                    setShowReportModal(false);
+                    setEditingComplaint(null);
+                  }}
                   className="px-5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-semibold hover:bg-slate-700"
                 >
                   Cancel
@@ -432,7 +527,11 @@ export default function CitizenDashboard() {
                   disabled={submitting}
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-eco-500 to-teal-500 text-slate-950 font-extrabold text-xs shadow-glow-emerald flex items-center gap-1.5"
                 >
-                  {submitting ? 'Submitting & Broad-casting...' : 'Publish Waste Report'}
+                  {submitting
+                    ? 'Saving...'
+                    : editingComplaint
+                    ? 'Save Changes'
+                    : 'Publish Waste Report'}
                 </button>
               </div>
 
@@ -445,7 +544,7 @@ export default function CitizenDashboard() {
       {/* TIMELINE PROGRESS & PROOF MODAL */}
       {selectedTimelineComplaint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
-          <div className="glass-card max-w-xl w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6">
+          <div className="glass-card max-w-xl w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-white text-base">

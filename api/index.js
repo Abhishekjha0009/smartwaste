@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import mongoose from 'mongoose';
 import { connectDB } from '../server/config/db.js';
+import { getCorsOrigin } from '../server/config/jwt.js';
 import { errorHandler } from '../server/middleware/errorHandler.js';
 
 // Route Imports
@@ -22,7 +23,7 @@ const app = express();
 
 // Enable CORS
 app.use(cors({
-  origin: process.env.CLIENT_URL || '*'
+  origin: getCorsOrigin()
 }));
 app.use(express.json({ limit: '20mb' }));
 app.use(express.urlencoded({ extended: true, limit: '20mb' }));

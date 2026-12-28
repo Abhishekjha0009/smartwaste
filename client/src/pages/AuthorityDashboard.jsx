@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
+import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapView from '../components/MapView';
@@ -8,22 +9,14 @@ import {
   PieChart,
   Pie,
   Cell,
-  BarChart,
-  Bar,
   XAxis,
   YAxis,
   Tooltip,
   AreaChart,
-  Area,
-  Legend
+  Area
 } from 'recharts';
 import {
-  Building2,
   BarChart3,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Users,
   RefreshCw,
   MapPin,
   UserPlus,
@@ -33,11 +26,14 @@ import {
 } from 'lucide-react';
 
 export default function AuthorityDashboard() {
+  const { user } = useAuth();
   const { lastEventAt, showToast } = useSocket();
   const [analytics, setAnalytics] = useState(null);
   const [complaints, setComplaints] = useState([]);
   const [workers, setWorkers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
   
   // Assign Modal State
   const [selectedComplaint, setSelectedComplaint] = useState(null);
@@ -99,6 +95,30 @@ export default function AuthorityDashboard() {
       setAssigning(false);
     }
   };
+
+  const handleDeleteComplaint = async (complaintId) => {
+    try {
+      const res = await API.delete(`/complaints/${complaintId}`);
+      if (res.data?.success) {
+        fetchDashboardData(true);
+        showToast('Complaint removed successfully.', 'success');
+      }
+    } catch (err) {
+      showToast(err.response?.data?.message || 'Failed to delete complaint', 'error');
+    }
+  };
+
+  const filteredComplaints = complaints.filter((c) => {
+    const matchesStatus = statusFilter === 'All' || c.status === statusFilter;
+    const q = searchQuery.trim().toLowerCase();
+    const matchesSearch =
+      !q ||
+      c.title?.toLowerCase().includes(q) ||
+      c.category?.toLowerCase().includes(q) ||
+      c.location?.area?.toLowerCase().includes(q) ||
+      c.citizenName?.toLowerCase().includes(q);
+    return matchesStatus && matchesSearch;
+  });
 
   // Recharts Color Palettes
   const PIE_COLORS = ['#3B82F6', '#10B981', '#EF4444', '#8B5CF6', '#F59E0B', '#64748B'];
@@ -181,31 +201,32 @@ export default function AuthorityDashboard() {
           </h3>
           
           <div className="h-64 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={analytics?.categoriesData || [
-                    { name: 'Plastic', count: 42 },
-                    { name: 'Organic', count: 28 },
-                    { name: 'Hazardous', count: 12 },
-                    { name: 'E-Waste', count: 18 }
-                  ]}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={85}
-                  paddingAngle={5}
-                  dataKey="count"
-                >
-                  {(analytics?.categoriesData || []).map((entry, index) => (
-                    <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip
-                  contentStyle={{ background: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px', color: '#f8fafc' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
+            {(analytics?.categoriesData || []).length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-500">
+                No complaint category data recorded yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={analytics?.categoriesData || []}
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={60}
+                    outerRadius={85}
+                    paddingAngle={5}
+                    dataKey="count"
+                  >
+                    {(analytics?.categoriesData || []).map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={PIE_COLORS[index % PIE_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip
+                    contentStyle={{ background: '#0f172a', borderColor: '#334155', borderRadius: '12px', fontSize: '12px', color: '#f8fafc' }}
+                  />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
 
           <div className="grid grid-cols-2 gap-2 text-xs">
@@ -262,27 +283,59 @@ export default function AuthorityDashboard() {
 
       {/* Complaints Table / Cards for Assignment */}
       <div className="space-y-4">
-        <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-          <h2 className="text-xl font-bold text-white">All Municipal Complaints ({complaints.length})</h2>
-          <span className="text-xs text-purple-400 font-mono">Click 'Assign Worker' on pending items</span>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-3">
+          <h2 className="text-xl font-bold text-white">
+            All Municipal Complaints ({filteredComplaints.length})
+          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search title, area, citizen..."
+              className="glass-input py-1.5 px-3 text-xs w-48"
+            />
+            <div className="flex flex-wrap gap-1">
+              {['All', 'Pending', 'Assigned', 'In Progress', 'Resolved', 'Rejected'].map((st) => (
+                <button
+                  key={st}
+                  onClick={() => setStatusFilter(st)}
+                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-all ${
+                    statusFilter === st
+                      ? 'bg-purple-500 text-white'
+                      : 'bg-slate-900 border border-slate-800 text-slate-400 hover:text-white'
+                  }`}
+                >
+                  {st}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {complaints.map((item) => (
-            <ComplaintCard
-              key={item._id}
-              complaint={item}
-              currentRole="Authority"
-              onAssignClick={handleOpenAssignModal}
-            />
-          ))}
-        </div>
+        {filteredComplaints.length === 0 ? (
+          <div className="glass-card p-10 rounded-3xl text-center border border-slate-800 text-slate-400 text-sm">
+            No complaints match the current filter.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredComplaints.map((item) => (
+              <ComplaintCard
+                key={item._id}
+                complaint={item}
+                currentRole={user?.role === 'Admin' ? 'Admin' : 'Authority'}
+                onAssignClick={handleOpenAssignModal}
+                onDeleteClick={user?.role === 'Admin' ? handleDeleteComplaint : undefined}
+              />
+            ))}
+          </div>
+        )}
       </div>
 
       {/* WORKER ASSIGNMENT MODAL */}
       {selectedComplaint && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
-          <div className="glass-card max-w-md w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6">
+          <div className="glass-card max-w-md w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-white text-base flex items-center gap-2">

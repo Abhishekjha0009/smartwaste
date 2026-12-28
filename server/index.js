@@ -5,6 +5,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import { fileURLToPath } from 'url';
 import { connectDB } from './config/db.js';
+import { getCorsOrigin } from './config/jwt.js';
 import { initSocket } from './services/socketService.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -22,10 +23,12 @@ dotenv.config({ path: fileURLToPath(new URL('./.env', import.meta.url)) });
 const app = express();
 const server = http.createServer(app);
 
+const corsOrigin = getCorsOrigin();
+
 // Initialize Socket.IO with CORS
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || '*',
+    origin: corsOrigin,
     methods: ['GET', 'POST', 'PUT', 'DELETE'],
     credentials: true
   }
@@ -41,7 +44,7 @@ initSocket(io);
 
 // Express Middleware
 app.use(cors({
-  origin: process.env.CLIENT_URL || '*',
+  origin: corsOrigin,
   credentials: true
 }));
 app.use(express.json({ limit: '20mb' }));

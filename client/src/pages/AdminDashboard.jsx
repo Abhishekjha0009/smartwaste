@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import API from '../services/api';
 import { useSocket } from '../context/SocketContext';
-import { ShieldCheck, Users, Edit, Save, RefreshCw, Key, Layers, CheckCircle } from 'lucide-react';
+import { Users, Edit, Save, RefreshCw, Layers } from 'lucide-react';
 
 export default function AdminDashboard() {
   const { showToast } = useSocket();
@@ -56,7 +57,7 @@ export default function AdminDashboard() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
       
       {/* Banner */}
-      <div className="glass-card p-6 sm:p-8 rounded-3xl border border-slate-800 flex items-center justify-between">
+      <div className="glass-card p-6 sm:p-8 rounded-3xl border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <span className="px-3 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/30 text-xs font-semibold">
             System Administration Console
@@ -65,12 +66,20 @@ export default function AdminDashboard() {
           <p className="text-xs text-slate-400">Manage user accounts, assign roles (Citizen, Worker, Authority, Admin), and update zone coverage.</p>
         </div>
 
-        <button
-          onClick={fetchUsers}
-          className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5"
-        >
-          <RefreshCw className={`w-4 h-4 text-rose-400 ${loading ? 'animate-spin' : ''}`} /> Refresh Users
-        </button>
+        <div className="flex items-center gap-2.5">
+          <Link
+            to="/authority"
+            className="px-3.5 py-2.5 rounded-xl bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 text-xs font-semibold flex items-center gap-1.5"
+          >
+            <Layers className="w-4 h-4" /> Manage Complaints
+          </Link>
+          <button
+            onClick={fetchUsers}
+            className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300 hover:text-white text-xs font-semibold flex items-center gap-1.5"
+          >
+            <RefreshCw className={`w-4 h-4 text-rose-400 ${loading ? 'animate-spin' : ''}`} /> Refresh Users
+          </button>
+        </div>
       </div>
 
       {/* Users Table */}

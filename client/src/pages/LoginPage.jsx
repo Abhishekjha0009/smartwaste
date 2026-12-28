@@ -3,8 +3,16 @@ import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Sparkles, Mail, Lock, LogIn, CheckCircle2, AlertCircle } from 'lucide-react';
 
+// Role Quick Presets for Demo Testing
+const ROLE_PRESETS = [
+  { role: 'Citizen', email: 'citizen@smartwaste.org', color: 'border-eco-500/40 text-eco-400' },
+  { role: 'Worker', email: 'worker@smartwaste.org', color: 'border-amber-500/40 text-amber-400' },
+  { role: 'Authority', email: 'authority@smartwaste.org', color: 'border-purple-500/40 text-purple-400' },
+  { role: 'Admin', email: 'admin@smartwaste.org', color: 'border-rose-500/40 text-rose-400' }
+];
+
 export default function LoginPage() {
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState('citizen@smartwaste.org');
   const [password, setPassword] = useState('password123');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -13,24 +21,14 @@ export default function LoginPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
-  // Role Quick Presets for Demo Testing
-  const presets = [
-    { role: 'Citizen', email: 'citizen@smartwaste.org', color: 'border-eco-500/40 text-eco-400' },
-    { role: 'Worker', email: 'worker@smartwaste.org', color: 'border-amber-500/40 text-amber-400' },
-    { role: 'Authority', email: 'authority@smartwaste.org', color: 'border-purple-500/40 text-purple-400' },
-    { role: 'Admin', email: 'admin@smartwaste.org', color: 'border-rose-500/40 text-rose-400' }
-  ];
-
   useEffect(() => {
     const roleParam = searchParams.get('role');
     if (roleParam) {
-      const found = presets.find(p => p.role.toLowerCase() === roleParam.toLowerCase());
+      const found = ROLE_PRESETS.find(p => p.role.toLowerCase() === roleParam.toLowerCase());
       if (found) {
         setEmail(found.email);
         setPassword('password123');
       }
-    } else if (!email) {
-      setEmail('citizen@smartwaste.org');
     }
   }, [searchParams]);
 
@@ -77,7 +75,7 @@ export default function LoginPage() {
             Quick 1-Click Role Login:
           </span>
           <div className="grid grid-cols-2 gap-2">
-            {presets.map((p) => (
+            {ROLE_PRESETS.map((p) => (
               <button
                 key={p.role}
                 type="button"

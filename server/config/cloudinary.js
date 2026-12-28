@@ -22,10 +22,23 @@ const cloudinaryStorage = new CloudinaryStorage({
 // Configure local memory storage for instant fallback / local development
 const memoryStorage = multer.memoryStorage();
 
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+
+const fileFilter = (req, file, cb) => {
+  if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
+    cb(null, true);
+  } else {
+    const err = new Error('Only JPG, PNG, and WebP image files are allowed');
+    err.statusCode = 400;
+    cb(err, false);
+  }
+};
+
 const useCloudinary = process.env.CLOUDINARY_CLOUD_NAME && process.env.CLOUDINARY_CLOUD_NAME !== 'demo_cloud';
 
 export const upload = multer({
   storage: useCloudinary ? cloudinaryStorage : memoryStorage,
+  fileFilter,
   limits: { fileSize: 10 * 1024 * 1024 } // 10MB limit
 });
 

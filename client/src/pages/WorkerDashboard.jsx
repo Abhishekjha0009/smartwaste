@@ -4,18 +4,12 @@ import { useAuth } from '../context/AuthContext';
 import { useSocket } from '../context/SocketContext';
 import ComplaintCard from '../components/ComplaintCard';
 import MapView from '../components/MapView';
-import StatusBadge from '../components/StatusBadge';
 import {
   Truck,
-  CheckCircle2,
-  Clock,
-  Play,
-  Camera,
   MapPin,
   RefreshCw,
   X,
-  Upload,
-  AlertCircle
+  Upload
 } from 'lucide-react';
 
 export default function WorkerDashboard() {
@@ -67,6 +61,9 @@ export default function WorkerDashboard() {
   const handleAfterFileChange = (e) => {
     const file = e.target.files[0];
     if (file) {
+      if (afterPreview && afterPreview.startsWith('blob:')) {
+        URL.revokeObjectURL(afterPreview);
+      }
       setAfterFile(file);
       setAfterPreview(URL.createObjectURL(file));
     }
@@ -185,7 +182,7 @@ export default function WorkerDashboard() {
       {/* UPDATE STATUS MODAL */}
       {selectedTask && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-in fade-in">
-          <div className="glass-card max-w-lg w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6">
+          <div className="glass-card max-w-lg w-full rounded-3xl p-6 border border-slate-800 shadow-2xl space-y-6 max-h-[90vh] overflow-y-auto">
             
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
               <h3 className="font-bold text-white text-base">

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, useMapEvents } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import { Crosshair, MapPin, CheckCircle } from 'lucide-react';
 
@@ -13,6 +13,16 @@ const pinIcon = L.divIcon({
   iconSize: [40, 40],
   iconAnchor: [20, 40]
 });
+
+function RecenterMap({ position }) {
+  const map = useMap();
+  useEffect(() => {
+    if (position) {
+      map.setView(position, map.getZoom());
+    }
+  }, [position, map]);
+  return null;
+}
 
 function LocationMarker({ position, setPosition, onSelectLocation }) {
   useMapEvents({
@@ -30,6 +40,10 @@ export default function MapPicker({ defaultLat = 28.6139, defaultLng = 77.2090, 
   const [position, setPosition] = useState([defaultLat, defaultLng]);
   const [geoLocating, setGeoLocating] = useState(false);
   const [addressNotice, setAddressNotice] = useState('');
+
+  useEffect(() => {
+    setPosition([defaultLat, defaultLng]);
+  }, [defaultLat, defaultLng]);
 
   const handleUseGPS = () => {
     if (navigator.geolocation) {
@@ -80,6 +94,7 @@ export default function MapPicker({ defaultLat = 28.6139, defaultLng = 77.2090, 
             attribution='&copy; OpenStreetMap'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <RecenterMap position={position} />
           <LocationMarker
             position={position}
             setPosition={setPosition}

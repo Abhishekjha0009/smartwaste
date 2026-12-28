@@ -6,14 +6,11 @@ import {
   Cpu,
   Activity,
   ShieldCheck,
-  MapPin,
   ArrowRight,
   BarChart3,
-  CheckCircle2,
   Users,
   Building2,
-  Truck,
-  Camera
+  Truck
 } from 'lucide-react';
 
 export default function LandingPage() {

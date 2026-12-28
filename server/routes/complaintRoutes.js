@@ -3,6 +3,7 @@ import {
   createComplaint,
   getComplaints,
   getComplaintById,
+  updateComplaint,
   assignWorker,
   updateStatus,
   deleteComplaint
@@ -20,6 +21,7 @@ router.route('/')
 
 router.route('/:id')
   .get(getComplaintById)
+  .put(updateComplaint)
   .delete(deleteComplaint);
 
 router.put('/:id/assign', authorize('Authority', 'Admin'), assignWorker);

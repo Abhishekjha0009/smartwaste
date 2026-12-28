@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import API from '../services/api';
 
 const AuthContext = createContext();
@@ -50,7 +50,7 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  const refreshUser = async () => {
+  const refreshUser = useCallback(async () => {
     const token = localStorage.getItem('smartwaste_token');
     if (!token) return null;
     try {
@@ -64,7 +64,7 @@ export const AuthProvider = ({ children }) => {
       console.warn('Failed to refresh user profile');
     }
     return null;
-  };
+  }, []);
 
   const logout = () => {
     localStorage.removeItem('smartwaste_token');

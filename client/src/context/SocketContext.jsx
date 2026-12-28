@@ -40,6 +40,9 @@ export const SocketProvider = ({ children }) => {
     }
 
     const newSocket = io(socketUrl, {
+      auth: {
+        token: localStorage.getItem('smartwaste_token') || ''
+      },
       transports: ['websocket', 'polling'],
       autoConnect: true
     });
