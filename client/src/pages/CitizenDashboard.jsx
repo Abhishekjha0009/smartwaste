@@ -23,7 +23,7 @@ import {
 
 export default function CitizenDashboard() {
   const { user, refreshUser } = useAuth();
-  const { lastEventAt } = useSocket();
+  const { lastEventAt, showToast } = useSocket();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showReportModal, setShowReportModal] = useState(false);
@@ -84,7 +84,7 @@ export default function CitizenDashboard() {
   // Run AI Vision Classification Preview
   const handleAnalyzeAi = async () => {
     if (!imageFile && !imagePreview) {
-      alert('Please upload or select a waste image first.');
+      showToast('Please upload or select a waste image first.', 'warning');
       return;
     }
 
@@ -111,6 +111,7 @@ export default function CitizenDashboard() {
       }
     } catch (err) {
       console.error('AI analysis error:', err);
+      showToast('AI analysis failed. Please try again.', 'error');
     } finally {
       setAnalyzingAi(false);
     }
@@ -119,7 +120,7 @@ export default function CitizenDashboard() {
   const handleSubmitReport = async (e) => {
     e.preventDefault();
     if (!imageFile && !imagePreview) {
-      alert('Please attach a waste image.');
+      showToast('Please attach a waste image before submitting.', 'warning');
       return;
     }
 
@@ -147,10 +148,10 @@ export default function CitizenDashboard() {
         resetForm();
         fetchComplaints();
         refreshUser();
-        alert('Waste complaint submitted successfully! AI Vision analyzed and saved to database.');
+        showToast('Waste complaint submitted and analyzed successfully!', 'success');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to submit report');
+      showToast(err.response?.data?.message || 'Failed to submit report', 'error');
     } finally {
       setSubmitting(false);
     }

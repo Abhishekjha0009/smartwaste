@@ -33,7 +33,7 @@ import {
 } from 'lucide-react';
 
 export default function AuthorityDashboard() {
-  const { lastEventAt } = useSocket();
+  const { lastEventAt, showToast } = useSocket();
   const [analytics, setAnalytics] = useState(null);
   const [complaints, setComplaints] = useState([]);
   const [workers, setWorkers] = useState([]);
@@ -91,10 +91,10 @@ export default function AuthorityDashboard() {
       if (res.data?.success) {
         setSelectedComplaint(null);
         fetchDashboardData();
-        alert(`Worker successfully assigned! Socket.IO real-time alert dispatched.`);
+        showToast('Worker assigned and task dispatched successfully.', 'success');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to assign worker');
+      showToast(err.response?.data?.message || 'Failed to assign worker', 'error');
     } finally {
       setAssigning(false);
     }

@@ -1,5 +1,6 @@
 import React from 'react';
-import { Sparkles, ShieldCheck, Cpu, MapPin, Activity } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { Sparkles, ShieldCheck, Cpu, Activity } from 'lucide-react';
 
 export default function Footer() {
   return (
@@ -27,10 +28,10 @@ export default function Footer() {
           <div>
             <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">Roles & Access</h4>
             <ul className="space-y-2 text-sm">
-              <li><a href="/citizen" className="hover:text-eco-400 transition-colors">Citizen Portal</a></li>
-              <li><a href="/worker" className="hover:text-eco-400 transition-colors">Sanitation Worker App</a></li>
-              <li><a href="/authority" className="hover:text-eco-400 transition-colors">Authority Command Center</a></li>
-              <li><a href="/admin" className="hover:text-eco-400 transition-colors">Admin Console</a></li>
+              <li><Link to="/citizen" className="hover:text-eco-400 transition-colors">Citizen Portal</Link></li>
+              <li><Link to="/worker" className="hover:text-eco-400 transition-colors">Sanitation Worker App</Link></li>
+              <li><Link to="/authority" className="hover:text-eco-400 transition-colors">Authority Command Center</Link></li>
+              <li><Link to="/admin" className="hover:text-eco-400 transition-colors">Admin Console</Link></li>
             </ul>
           </div>
 

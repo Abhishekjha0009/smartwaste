@@ -20,7 +20,7 @@ import {
 
 export default function WorkerDashboard() {
   const { user } = useAuth();
-  const { lastEventAt } = useSocket();
+  const { lastEventAt, showToast } = useSocket();
   const [complaints, setComplaints] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTask, setSelectedTask] = useState(null);
@@ -93,10 +93,10 @@ export default function WorkerDashboard() {
       if (res.data?.success) {
         setSelectedTask(null);
         fetchTasks();
-        alert(`Task status updated to '${newStatus}'! Live Socket alert dispatched.`);
+        showToast(`Task status updated to '${newStatus}'.`, 'success');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update status');
+      showToast(err.response?.data?.message || 'Failed to update status', 'error');
     } finally {
       setUpdating(false);
     }

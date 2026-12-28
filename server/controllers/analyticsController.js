@@ -21,8 +21,8 @@ export const getDashboardAnalytics = async (req, res, next) => {
       totalResolutionHours += diffMs / (1000 * 60 * 60);
     });
     const avgResolutionTime = resolvedComplaints.length > 0
-      ? (totalResolutionHours / resolvedComplaints.length).toFixed(1)
-      : '2.4';
+      ? `${(totalResolutionHours / resolvedComplaints.length).toFixed(1)} hrs`
+      : 'N/A';
 
     // Calculate Area Cleanliness Score Index (100 - weighted pending penalty)
     const cleanlinessScore = Math.max(45, Math.min(98, Math.round(100 - (pendingCount * 4 + inProgressCount * 2))));
@@ -121,7 +121,7 @@ export const getDashboardAnalytics = async (req, res, next) => {
         inProgressCount,
         resolvedCount,
         rejectedCount,
-        avgResolutionTime: `${avgResolutionTime} hrs`,
+        avgResolutionTime,
         cleanlinessScore: `${cleanlinessScore}/100`
       },
       categoriesData,

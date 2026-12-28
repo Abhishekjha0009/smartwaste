@@ -8,7 +8,20 @@ export const SocketProvider = ({ children }) => {
   const { user } = useAuth();
   const [socket, setSocket] = useState(null);
   const [notifications, setNotifications] = useState([]);
+  const [toasts, setToasts] = useState([]);
   const [lastEventAt, setLastEventAt] = useState(0);
+
+  const dismissToast = (id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  };
+
+  const showToast = (message, type = 'success') => {
+    const id = Date.now() + Math.random();
+    setToasts((prev) => [...prev.slice(-3), { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  };
 
   useEffect(() => {
     // Determine Socket URL dynamically based on environment
@@ -79,7 +92,18 @@ export const SocketProvider = ({ children }) => {
   };
 
   return (
-    <SocketContext.Provider value={{ socket, notifications, removeNotification, addNotification, lastEventAt }}>
+    <SocketContext.Provider
+      value={{
+        socket,
+        notifications,
+        removeNotification,
+        addNotification,
+        lastEventAt,
+        toasts,
+        showToast,
+        dismissToast
+      }}
+    >
       {children}
     </SocketContext.Provider>
   );

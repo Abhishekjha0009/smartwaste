@@ -57,7 +57,7 @@ npm run seed
 ```bash
 cd server
 npm run dev
-# Server running on http://localhost:5000
+# Server running on http://localhost:5001
 ```
 
 ### 4. Install & Start Frontend Client
@@ -86,3 +86,11 @@ npm run dev
 - `role:Authority` room -> Receives instant `complaint:created` notifications.
 - `user:<workerId>` room -> Receives `task:assigned` dispatch notifications.
 - `user:<citizenId>` room -> Receives `complaint:resolved` completion notifications with before/after photos.
+
+---
+
+## ☁️ Vercel Production Deployment
+
+1. Set `MONGODB_URI`, `JWT_SECRET`, `JWT_EXPIRE=30d`, and `NODE_ENV=production` in Vercel Environment Variables.
+2. Deploy via [vercel.json](vercel.json): `/api/*` routes through `api/index.js` with cached serverless MongoDB pooling, and the Vite SPA is served from `client/dist`.
+3. Verify `GET /api/health` returns `"status": "online"` and `"database": "connected"`.

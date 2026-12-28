@@ -1,8 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import API from '../services/api';
+import { useSocket } from '../context/SocketContext';
 import { ShieldCheck, Users, Edit, Save, RefreshCw, Key, Layers, CheckCircle } from 'lucide-react';
 
 export default function AdminDashboard() {
+  const { showToast } = useSocket();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingUserId, setEditingUserId] = useState(null);
@@ -43,10 +45,10 @@ export default function AdminDashboard() {
       if (res.data?.success) {
         setEditingUserId(null);
         fetchUsers();
-        alert('User details updated successfully');
+        showToast('User role and zone updated successfully.', 'success');
       }
     } catch (err) {
-      alert(err.response?.data?.message || 'Failed to update user');
+      showToast(err.response?.data?.message || 'Failed to update user', 'error');
     }
   };
 
