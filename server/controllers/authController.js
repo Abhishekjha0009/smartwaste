@@ -1,6 +1,27 @@
+import crypto from 'crypto';
 import User from '../models/User.js';
 import jwt from 'jsonwebtoken';
 import { getJwtSecret } from '../config/jwt.js';
+
+const formatUserResponse = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  phone: user.phone,
+  assignedZone: user.assignedZone,
+  avatar: user.avatar,
+  stats: user.stats
+});
+
+const secretsMatch = (provided, expected) => {
+  if (typeof provided !== 'string' || typeof expected !== 'string' || !provided || !expected) {
+    return false;
+  }
+  const hashA = crypto.createHash('sha256').update(provided).digest();
+  const hashB = crypto.createHash('sha256').update(expected).digest();
+  return crypto.timingSafeEqual(hashA, hashB);
+};
 
 // Helper to sign JWT Token
 const generateToken = (id, role) => {
@@ -57,16 +78,76 @@ export const registerUser = async (req, res, next) => {
     res.status(201).json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        assignedZone: user.assignedZone,
-        avatar: user.avatar,
-        stats: user.stats
-      }
+      user: formatUserResponse(user)
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// @desc    One-time bootstrap creation of the first Admin account
+// @route   POST /api/auth/bootstrap-admin
+// @access  Restricted (Requires ADMIN_BOOTSTRAP_SECRET and zero existing Admins)
+export const bootstrapAdmin = async (req, res, next) => {
+  try {
+    const expectedSecret = process.env.ADMIN_BOOTSTRAP_SECRET?.trim();
+    if (!expectedSecret) {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin bootstrap is disabled. Set ADMIN_BOOTSTRAP_SECRET to enable one-time setup.'
+      });
+    }
+
+    const providedSecret = req.headers['x-bootstrap-secret'] || req.body?.bootstrapSecret;
+    if (!secretsMatch(typeof providedSecret === 'string' ? providedSecret.trim() : '', expectedSecret)) {
+      return res.status(403).json({
+        success: false,
+        message: 'Invalid bootstrap secret.'
+      });
+    }
+
+    const existingAdmin = await User.exists({ role: 'Admin' });
+    if (existingAdmin) {
+      return res.status(409).json({
+        success: false,
+        message: 'An Admin account already exists. One-time bootstrap is locked.'
+      });
+    }
+
+    const { name, password, phone, assignedZone } = req.body;
+    const email = req.body.email?.trim().toLowerCase();
+
+    if (!name?.trim() || !email || !password || password.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'Valid name, email, and password (minimum 6 characters) are required.'
+      });
+    }
+
+    const emailExists = await User.findOne({ email });
+    if (emailExists) {
+      return res.status(400).json({
+        success: false,
+        message: 'A user already exists with this email address.'
+      });
+    }
+
+    const adminUser = await User.create({
+      name: name.trim(),
+      email,
+      password,
+      role: 'Admin',
+      phone: phone || '',
+      assignedZone: assignedZone || 'System Root'
+    });
+
+    const token = generateToken(adminUser._id, adminUser.role);
+
+    res.status(201).json({
+      success: true,
+      message: 'Initial Admin account created. Remove ADMIN_BOOTSTRAP_SECRET from environment variables.',
+      token,
+      user: formatUserResponse(adminUser)
     });
   } catch (error) {
     next(error);
@@ -96,16 +177,7 @@ export const loginUser = async (req, res, next) => {
     res.json({
       success: true,
       token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        assignedZone: user.assignedZone,
-        avatar: user.avatar,
-        stats: user.stats
-      }
+      user: formatUserResponse(user)
     });
   } catch (error) {
     next(error);
@@ -123,16 +195,7 @@ export const getMe = async (req, res, next) => {
     }
     res.json({
       success: true,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        phone: user.phone,
-        assignedZone: user.assignedZone,
-        avatar: user.avatar,
-        stats: user.stats
-      }
+      user: formatUserResponse(user)
     });
   } catch (error) {
     next(error);
